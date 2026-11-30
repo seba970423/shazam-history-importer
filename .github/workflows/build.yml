@@ -1,0 +1,66 @@
+name: Build macOS app
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build universal app
+        run: ./scripts/build.sh --universal
+      - name: Verify the bundle and ZIP preview
+        run: |
+          app='dist/Shazam History Importer.app'
+          importer="$app/Contents/MacOS/ShazamHistoryImporter"
+          xcrun lipo "$importer" -verify_arch x86_64 arm64
+          version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")"
+          test "$("$importer" --version)" = "$version"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+          preview_dir="$(mktemp -d)"
+          trap 'rm -rf "$preview_dir"' EXIT
+          python3 - "$preview_dir/export.zip" <<'PY'
+          import sys
+          import zipfile
+          with zipfile.ZipFile(sys.argv[1], "w") as archive:
+              archive.writestr("SyncedSongs.csv", '\ufeff"artist","title","date"\r\n"Example Artist","Song, ""Remix""","2026-01-01T00:00:00.500Z"\r\n"Example Artist","Song, ""Remix""","2026-02-01T01:00:00+01:00"\r\n"Other Artist","Another Song","2026-01-02T00:00:00Z"\r\n')
+              archive.writestr("AnalyticsSongs.jsonl", '{"installationid":"one","date":"2026-01-01T00:00:00.500Z","artistname":"Example Artist","tracktitle":"Song, \\"Remix\\""}\n')
+              archive.writestr("AnalyticsUsage.jsonl", '{"type":"tagged","inid":"one","clientcreationtimestamp":"2026-01-01T00:00:01.100Z","trackid":"1234"}\n')
+          PY
+          test "$("$importer" --preview-summary "$preview_dir/export.zip")" = '3 2'
+      - name: Package the app
+        run: ditto -c -k --sequesterRsrc --keepParent 'dist/Shazam History Importer.app' dist/Shazam-History-Importer.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Shazam-History-Importer
+          path: dist/Shazam-History-Importer.zip
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Shazam-History-Importer
+      - name: Publish the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" Shazam-History-Importer.zip \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
