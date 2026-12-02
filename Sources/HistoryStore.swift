@@ -139,7 +139,7 @@ enum HistoryStore {
         guard descriptor >= 0 else { throw ImportFailure("Could not create the history backup.") }
         Darwin.close(descriptor)
         do {
-            try SQLiteStore(store).copy(to: backup)
+            try SQLiteStore(store).makeBackup(at: backup)
             try checkIntegrity(at: backup, readOnly: true)
             return backup
         } catch {
@@ -255,6 +255,17 @@ final class SQLiteStore {
             throw Self.failure("read", url: url, status: status, handle: connection)
         }
         return values
+    }
+
+    func makeBackup(at url: URL) throws {
+        try copy(to: url)
+        // The backup can inherit WAL mode from the live store. Reopen it with
+        // write access to consolidate its journal before any read-only opens.
+        let backup = try SQLiteStore(url)
+        let mode = try backup.query("PRAGMA journal_mode = DELETE") { column($0, 0) }
+        guard mode == ["delete"] else {
+            throw ImportFailure("Could not finish saving the standalone backup at \(url.path).")
+        }
     }
 
     func copy(to url: URL) throws {

@@ -31,8 +31,10 @@ enum HistoryDatabaseCheck {
             throw ImportFailure("The test recognition was expected to be in the WAL only.")
         }
 
-        try SQLiteStore(live).copy(to: backup)
-        let snapshot = try SQLiteStore(backup, readOnly: true)
+        try SQLiteStore(live).makeBackup(at: backup)
+        let portableBackup = directory.appendingPathComponent("moved-backup.sqlite")
+        try files.copyItem(at: backup, to: portableBackup)
+        let snapshot = try SQLiteStore(portableBackup, readOnly: true)
         guard try count(snapshot) == 1 else {
             throw ImportFailure("The backup missed a recognition in the WAL.")
         }
