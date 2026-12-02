@@ -1,6 +1,6 @@
 # Shazam History Importer
 
-Restore exported recognitions to the standalone Mac App Store Shazam app on macOS 15 Sequoia or later. The importer is local and works with Intel and Apple Silicon Macs.
+Restore exported recognitions to the standalone Mac App Store Shazam app on macOS 14 Sonoma or later. The importer is local and works with Intel and Apple Silicon Macs.
 
 ## Import your archive
 

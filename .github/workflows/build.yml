@@ -24,6 +24,12 @@ jobs:
           app='dist/Shazam History Importer.app'
           importer="$app/Contents/MacOS/ShazamHistoryImporter"
           xcrun lipo "$importer" -verify_arch x86_64 arm64
+          minimum="$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' "$app/Contents/Info.plist")"
+          test "$minimum" = '14.0'
+          for arch in x86_64 arm64; do
+            xcrun vtool -arch "$arch" -show-build "$importer" |
+              awk -v minimum="$minimum" '$1 == "minos" && $2 == minimum { found = 1 } END { exit !found }'
+          done
           version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")"
           test "$("$importer" --version)" = "$version"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then

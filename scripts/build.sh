@@ -25,13 +25,14 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$project/Resources/Info.plist" "$app/Contents/Info.plist"
 cp "$project/LICENSE" "$app/Contents/Resources/LICENSE"
 /usr/bin/plutil -lint "$app/Contents/Info.plist"
+minimum_macos="$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' "$app/Contents/Info.plist")"
 
 sdk="$(/usr/bin/xcrun --sdk macosx --show-sdk-path)"
 binaries=()
 for arch in "${architectures[@]}"; do
     binary="$stage/importer-$arch"
     printf 'Building %s\n' "$arch"
-    /usr/bin/xcrun swiftc -sdk "$sdk" -target "$arch-apple-macos15.0" \
+    /usr/bin/xcrun swiftc -sdk "$sdk" -target "$arch-apple-macos$minimum_macos" \
         -module-name ShazamHistoryImporter -swift-version 5 -parse-as-library -O \
         "$project"/Sources/*.swift -lsqlite3 -o "$binary"
     binaries+=("$binary")

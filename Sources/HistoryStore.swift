@@ -35,17 +35,7 @@ enum HistoryStore {
         guard let app = paths.first(where: { Bundle(url: $0)?.bundleIdentifier == shazamID }) else {
             throw ImportFailure("Install Shazam from the Mac App Store, then open it and identify one song.")
         }
-        let store = home.appendingPathComponent(
-            "Library/Group Containers/4GWDBCF5A4.group.com.shazam/\(shazamID)/ShazamDataModel.sqlite"
-        )
-        do {
-            let handle = try FileHandle(forReadingFrom: store)
-            try handle.close()
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-            throw ImportFailure("Shazam has no local history database yet. Identify one song in the Mac App Store app and quit it.")
-        } catch let error as CocoaError where error.code == .fileReadNoPermission {
-            throw ImportFailure("The importer could not access Shazam's local history. Allow access in the macOS prompt and try again.")
-        }
+        let store = try localStore(in: home)
         let models = app.appendingPathComponent(
             "Contents/Frameworks/ShazamData.framework/Versions/A/Resources/ShazamDataModel.momd",
             isDirectory: true
@@ -54,6 +44,25 @@ enum HistoryStore {
             throw ImportFailure("The installed Shazam app has no compatible history model folder.")
         }
         return (app, store, models)
+    }
+
+    private static func localStore(in home: URL) throws -> URL {
+        let candidates = [
+            "Library/Group Containers/4GWDBCF5A4.group.com.shazam/\(shazamID)/ShazamDataModel.sqlite",
+            "Library/Containers/\(shazamID)/Data/Documents/ShazamDataModel.sqlite"
+        ]
+        for path in candidates {
+            let store = home.appendingPathComponent(path)
+            do {
+                try FileHandle(forReadingFrom: store).close()
+                return store
+            } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+                continue
+            } catch let error as CocoaError where error.code == .fileReadNoPermission {
+                throw ImportFailure("The importer could not access Shazam's local history. Allow access if macOS asks, then try again.")
+            }
+        }
+        throw ImportFailure("Shazam has no local history database yet. Identify one song in the Mac App Store app and quit it.")
     }
 
     static func importArchive(_ archive: ShazamArchive) throws -> ImportReport {
