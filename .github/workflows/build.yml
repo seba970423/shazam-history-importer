@@ -46,6 +46,13 @@ jobs:
               archive.writestr("AnalyticsUsage.jsonl", '{"type":"tagged","inid":"one","clientcreationtimestamp":"2026-01-01T00:00:01.100Z","trackid":"1234"}\n')
           PY
           test "$("$importer" --preview-summary "$preview_dir/export.zip")" = '3 2'
+      - name: Verify SQLite history backup and restore
+        run: |
+          test_dir="$(mktemp -d)"
+          trap 'rm -rf "$test_dir"' EXIT
+          xcrun swiftc -swift-version 5 -parse-as-library Sources/{Archive,HistoryStore,HistoryWriter}.swift \
+            Tests/HistoryDatabase.swift -lsqlite3 -o "$test_dir/history-check"
+          "$test_dir/history-check"
       - name: Package the app
         run: ditto -c -k --sequesterRsrc --keepParent 'dist/Shazam History Importer.app' dist/Shazam-History-Importer.zip
       - uses: actions/upload-artifact@v7

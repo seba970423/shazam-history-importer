@@ -53,9 +53,9 @@ func requireShazamClosed() throws {
     }
 }
 
-func addSongs(_ songs: [Song], database: URL, modelFolder: URL) throws -> [Song] {
+func addSongs(_ songs: [Song], database: URL, snapshot: URL, modelFolder: URL) throws -> [Song] {
     try requireShazamClosed()
-    let model = try loadModel(modelFolder, database)
+    let model = try loadModel(modelFolder, snapshot)
     guard let tagEntity = model.entitiesByName["SHTagResultMO"],
           let artistEntity = model.entitiesByName["SHArtistMO"],
           let dateField = attribute(tagEntity, "date"),
